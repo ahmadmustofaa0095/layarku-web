@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LayarKu — Web Stream</title>
+  <meta name="theme-color" content="#0F172A" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            navy: {
+              950: '#090E1A',
+              900: '#0F172A',
+              800: '#162033',
+              700: '#1E293B',
+            },
+            cyanx: '#38BDF8',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background: #090E1A;
+      color: #F1F5F9;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .glass {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .card-hover {
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .card-hover:hover {
+      transform: translateY(-4px);
+      border-color: rgba(56, 189, 248, 0.55);
+      box-shadow: 0 12px 30px -10px rgba(56, 189, 248, 0.25);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-navy-950 text-slate-100">
+
+  <!-- TOP HEADER -->
+  <header class="sticky top-0 z-40 glass border-b border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-navy-800 border border-cyanx/40 flex items-center justify-center shadow-lg shadow-cyanx/10">
+          <svg class="w-5 h-5 text-cyanx" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M8 5v14l11-7z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-wide leading-none text-white">LAYARKU</h1>
+          <p id="header-subtitle" class="text-[11px] font-semibold tracking-widest text-cyanx mt-0.5 uppercase">DONGHUA STREAM</p>
+        </div>
+      </div>
+
+      <!-- Desktop Navigation -->
+      <nav class="hidden md:flex items-center gap-1 bg-navy-900/90 p-1 rounded-xl border border-slate-800">
+        <button data-tab="beranda" class="nav-btn px-4 py-1.5 rounded-lg text-sm font-medium transition">Beranda</button>
+        <button data-tab="cari" class="nav-btn px-4 py-1.5 rounded-lg text-sm font-medium transition">Cari</button>
+        <button data-tab="favorit" class="nav-btn px-4 py-1.5 rounded-lg text-sm font-medium transition">Favorit</button>
+        <button data-tab="riwayat" class="nav-btn px-4 py-1.5 rounded-lg text-sm font-medium transition">Riwayat</button>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-open-hls" class="px-3.5 py-2 rounded-xl bg-cyanx hover:bg-sky-300 text-navy-950 font-semibold text-sm flex items-center gap-1.5 transition shadow-lg shadow-cyanx/20">
+          <span>+</span><span>HLS</span>
+        </button>
+        <button id="btn-refresh" title="Muat Ulang" class="w-9 h-9 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700 flex items-center justify-center text-slate-300 hover:text-cyanx transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 md:px-6 py-5 pb-24 md:pb-10">
+
+    <!-- BERANDA VIEW -->
+    <section id="view-beranda" class="space-y-6">
+      <!-- Category Pills -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div id="category-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1"></div>
+        <div id="category-count" class="text-xs font-medium text-slate-300 bg-navy-900 border border-slate-800 px-3 py-1.5 rounded-full"></div>
+      </div>
+
+      <!-- Spotlight Carousel (Strictly filtered by active category) -->
+      <div id="spotlight-card" class="relative overflow-hidden rounded-3xl border border-slate-800/90 bg-gradient-to-br from-navy-800 via-navy-900 to-navy-950 p-6 md:p-10 shadow-2xl">
+        <div class="absolute -right-20 -top-20 w-80 h-80 bg-cyanx/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="relative z-10 flex flex-col md:flex-row items-center gap-6 md:gap-10">
+          <div id="spotlight-poster" class="w-40 md:w-48 aspect-[2/3] rounded-2xl shrink-0 border border-white/10 shadow-2xl flex items-center justify-center relative overflow-hidden"></div>
+          <div class="flex-1 text-center md:text-left space-y-3">
+            <span id="spotlight-badge" class="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase px-3 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30"></span>
+            <h2 id="spotlight-title" class="text-2xl md:text-4xl font-extrabold text-white tracking-tight"></h2>
+            <p id="spotlight-desc" class="text-slate-300 text-sm md:text-base max-w-2xl leading-relaxed"></p>
+            <div class="flex flex-wrap items-center justify-center md:justify-start gap-2 pt-1 text-xs text-slate-400">
+              <span id="spotlight-ep" class="px-2.5 py-1 rounded-lg bg-navy-800 border border-slate-700 text-slate-200 font-medium"></span>
+              <span id="spotlight-rating" class="px-2.5 py-1 rounded-lg bg-navy-800 border border-slate-700 text-amber-300 font-medium"></span>
+              <span id="spotlight-year" class="px-2.5 py-1 rounded-lg bg-navy-800 border border-slate-700 text-slate-300"></span>
+            </div>
+            <div class="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-3">
+              <button id="spotlight-play-btn" class="px-6 py-2.5 rounded-xl bg-cyanx hover:bg-sky-300 text-navy-950 font-bold text-sm flex items-center gap-2 transition shadow-lg shadow-cyanx/25">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                Tonton Sekarang
+              </button>
+              <button id="spotlight-fav-btn" class="px-5 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700 text-slate-200 font-semibold text-sm flex items-center gap-2 transition">
+                ☆ Favorit
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Content Grid -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 id="grid-heading" class="text-lg font-bold text-white">Katalog Donghua</h3>
+          <span class="text-xs text-slate-400">Klik kartu untuk memutar</span>
+        </div>
+        <div id="catalog-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- CARI VIEW -->
+    <section id="view-cari" class="hidden space-y-6">
+      <div class="max-w-2xl">
+        <h2 class="text-2xl font-bold text-white mb-2">Cari Tayangan</h2>
+        <div class="relative">
+          <input id="search-input" type="text" placeholder="Ketik judul donghua, anime, film, atau drama..." class="w-full pl-11 pr-4 py-3 rounded-2xl bg-navy-900 border border-slate-700 focus:border-cyanx focus:outline-none text-sm text-white placeholder-slate-400" />
+          <svg class="w-5 h-5 text-slate-400 absolute left-3.5 top-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+        </div>
+      </div>
+      <div id="search-results" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4"></div>
+    </section>
+
+    <!-- FAVORIT VIEW -->
+    <section id="view-favorit" class="hidden space-y-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-2xl font-bold text-white">Favorit Tersimpan</h2>
+          <p class="text-sm text-slate-400">Otomatis tersimpan di browser perangkat ini.</p>
+        </div>
+        <button id="btn-clear-fav" class="text-xs px-3 py-1.5 rounded-lg bg-navy-800 hover:bg-rose-500/20 border border-slate-700 hover:border-rose-500/40 text-slate-300 hover:text-rose-300 transition">Hapus Semua</button>
+      </div>
+      <div id="favorit-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4"></div>
+    </section>
+
+    <!-- RIWAYAT VIEW -->
+    <section id="view-riwayat" class="hidden space-y-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-2xl font-bold text-white">Riwayat Tontonan</h2>
+          <p class="text-sm text-slate-400">Daftar tayangan terakhir yang kamu putar.</p>
+        </div>
+        <button id="btn-clear-history" class="text-xs px-3 py-1.5 rounded-lg bg-navy-800 hover:bg-rose-500/20 border border-slate-700 hover:border-rose-500/40 text-slate-300 hover:text-rose-300 transition">Bersihkan</button>
+      </div>
+      <div id="riwayat-list" class="space-y-3"></div>
+    </section>
+  </main>
+
+  <!-- MOBILE BOTTOM NAV -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 glass border-t border-slate-800 px-2 py-2 flex items-center justify-around">
+    <button data-tab="beranda" class="nav-btn-mobile flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-xs font-medium transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+      <span>Beranda</span>
+    </button>
+    <button data-tab="cari" class="nav-btn-mobile flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-xs font-medium transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+      <span>Cari</span>
+    </button>
+    <button data-tab="favorit" class="nav-btn-mobile flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-xs font-medium transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>
+      <span>Favorit</span>
+    </button>
+    <button data-tab="riwayat" class="nav-btn-mobile flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-xs font-medium transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      <span>Riwayat</span>
+    </button>
+  </nav>
+
+  <!-- VIDEO PLAYER MODAL -->
+  <div id="player-modal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-3 md:p-6">
+    <div class="w-full max-w-5xl bg-navy-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+        <div class="min-w-0">
+          <h3 id="player-title" class="font-bold text-white truncate">Judul Tayangan</h3>
+          <p id="player-meta" class="text-xs text-slate-400 truncate"></p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="hidden sm:inline text-[11px] text-slate-400 bg-navy-800 px-2.5 py-1 rounded-lg border border-slate-700">Spasi: Play • ←/→: ±10s • ↑/↓: Vol • F: Full</span>
+          <button id="btn-close-player" class="w-8 h-8 rounded-lg bg-navy-800 hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 flex items-center justify-center transition">✕</button>
+        </div>
+      </div>
+      <div class="relative bg-black aspect-video">
+        <video id="video-el" controls playsinline class="w-full h-full"></video>
+      </div>
+      <div class="px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 bg-navy-950/60">
+        <span id="player-status">Siap memutar stream HLS / MP4.</span>
+        <button id="player-fav-btn" class="px-3 py-1.5 rounded-lg bg-navy-800 hover:bg-navy-700 border border-slate-700 text-slate-200 font-medium transition">☆ Simpan ke Favorit</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CUSTOM HLS URL MODAL -->
+  <div id="hls-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-navy-900 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-white">Putar URL HLS / MP4</h3>
+        <button id="btn-close-hls" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Judul (Opsional)</label>
+          <input id="custom-title" type="text" placeholder="Contoh: Demo Stream HLS" class="w-full px-3.5 py-2.5 rounded-xl bg-navy-950 border border-slate-700 focus:border-cyanx focus:outline-none text-sm text-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">URL Stream (.m3u8 atau .mp4)</label>
+          <input id="custom-url" type="url" placeholder="https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8" class="w-full px-3.5 py-2.5 rounded-xl bg-navy-950 border border-slate-700 focus:border-cyanx focus:outline-none text-sm text-white" />
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button id="btn-demo-stream" class="px-3.5 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700 text-xs font-medium text-cyanx transition">Pakai Contoh HLS</button>
+        <button id="btn-play-custom" class="px-5 py-2 rounded-xl bg-cyanx hover:bg-sky-300 text-navy-950 font-bold text-sm transition">Putar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CATEGORIES = ["Donghua", "Anime", "Film", "Drama"];
+    const DEMO_HLS = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8";
+
+    const CATALOG = [
+      { id: "d1", category: "Donghua", title: "Battle Through the Heavens", abbr: "BT", ep: "EP 219", year: "2026", rating: "9.4", grad: "from-sky-500 to-indigo-700", desc: "Perjalanan Xiao Yan menaklukkan dunia Dou Qi demi mengembalikan kejayaan keluarganya.", url: DEMO_HLS },
+      { id: "d2", category: "Donghua", title: "Swallowed Star", abbr: "SS", ep: "EP 145", year: "2026", rating: "9.2", grad: "from-cyan-500 to-blue-800", desc: "Luo Feng bangkit di era pasca-bencana untuk melindungi umat manusia hingga ke luar angkasa.", url: DEMO_HLS },
+      { id: "d3", category: "Donghua", title: "Renegade Immortal", abbr: "RI", ep: "EP 68", year: "2026", rating: "9.3", grad: "from-blue-600 to-slate-900", desc: "Wang Lin menempuh jalan kultivasi penuh ujian untuk melawan takdir langit.", url: DEMO_HLS },
+      { id: "d4", category: "Donghua", title: "Perfect World", abbr: "PW", ep: "EP 192", year: "2026", rating: "9.1", grad: "from-amber-500 to-orange-800", desc: "Shi Hao lahir dengan bakat luar biasa di dunia yang keras dan penuh pertarungan.", url: DEMO_HLS },
+      { id: "d5", category: "Donghua", title: "Soul Land II", abbr: "SL", ep: "EP 84", year: "2026", rating: "8.9", grad: "from-teal-500 to-indigo-900", desc: "Generasi baru Tang Sect menghadapi ancaman baru di benua Douluo.", url: DEMO_HLS },
+      { id: "d6", category: "Donghua", title: "Throne of Seal", abbr: "TS", ep: "EP 132", year: "2026", rating: "8.8", grad: "from-violet-600 to-slate-900", desc: "Long Haochen berjuang menjadi ksatria tertinggi untuk mengusir pasukan iblis.", url: DEMO_HLS },
+
+      { id: "a1", category: "Anime", title: "Solo Leveling: Arise", abbr: "SL", ep: "EP 12", year: "2026", rating: "9.3", grad: "from-indigo-500 to-purple-900", desc: "Hunter terlemah menemukan sistem misterius yang memungkinkannya naik level tanpa batas.", url: DEMO_HLS },
+      { id: "a2", category: "Anime", title: "Frieren: Beyond Journey", abbr: "FR", ep: "EP 28", year: "2025", rating: "9.5", grad: "from-emerald-500 to-teal-900", desc: "Penyihir elf menjalani perjalanan baru untuk memahami arti waktu dan persahabatan.", url: DEMO_HLS },
+      { id: "a3", category: "Anime", title: "Jujutsu Kaisen", abbr: "JK", ep: "EP 23", year: "2025", rating: "9.0", grad: "from-rose-600 to-slate-900", desc: "Pertarungan sengit para penyihir jujutsu melawan kutukan tingkat khusus.", url: DEMO_HLS },
+      { id: "a4", category: "Anime", title: "One Piece", abbr: "OP", ep: "EP 1122", year: "2026", rating: "9.4", grad: "from-sky-500 to-blue-900", desc: "Kru Topi Jerami melanjutkan petualangan menuju Rahasia Void Century dan pulau terakhir.", url: DEMO_HLS },
+
+      { id: "f1", category: "Film", title: "The Core (Remastered)", abbr: "TC", ep: "HD 1080p", year: "2003", rating: "8.2", grad: "from-orange-500 to-red-900", desc: "Tim ilmuwan menembus inti bumi untuk memulihkan medan magnet planet yang berhenti berputar.", url: DEMO_HLS },
+      { id: "f2", category: "Film", title: "Interstellar Horizon", abbr: "IH", ep: "4K HDR", year: "2025", rating: "9.1", grad: "from-slate-600 to-sky-900", desc: "Misi penjelajahan antarbintang mencari planet baru yang layak huni bagi umat manusia.", url: DEMO_HLS },
+      { id: "f3", category: "Film", title: "Cyber Drift 2099", abbr: "CD", ep: "HD 1080p", year: "2026", rating: "8.5", grad: "from-cyan-600 to-fuchsia-900", desc: "Aksi kejar-kejaran di kota futuristik yang dipenuhi teknologi kecerdasan buatan.", url: DEMO_HLS },
+
+      { id: "dr1", category: "Drama", title: "Midnight Signal", abbr: "MS", ep: "EP 16", year: "2026", rating: "8.9", grad: "from-blue-500 to-indigo-950", desc: "Dua detektif dari era berbeda terhubung lewat radio tua untuk memecahkan kasus misteri.", url: DEMO_HLS },
+      { id: "dr2", category: "Drama", title: "City of Neon", abbr: "CN", ep: "EP 10", year: "2026", rating: "8.7", grad: "from-purple-600 to-slate-950", desc: "Kisah ambisi dan pengkhianatan di balik gemerlap distrik teknologi malam hari.", url: DEMO_HLS },
+    ];
+
+    let activeTab = "beranda";
+    let activeCategory = "Donghua";
+    let currentPlaying = null;
+    let hlsInstance = null;
+
+    const getFavs = () => JSON.parse(localStorage.getItem("layarku_favs") || "[]");
+    const setFavs = (arr) => localStorage.setItem("layarku_favs", JSON.stringify(arr));
+    const getHistory = () => JSON.parse(localStorage.getItem("layarku_history") || "[]");
+    const setHistory = (arr) => localStorage.setItem("layarku_history", JSON.stringify(arr));
+
+    function isFav(id) {
+      return getFavs().includes(id);
+    }
+
+    function toggleFav(item) {
+      let favs = getFavs();
+      if (favs.includes(item.id)) {
+        favs = favs.filter(x => x !== item.id);
+      } else {
+        favs.unshift(item.id);
+      }
+      setFavs(favs);
+      renderAll();
+      if (currentPlaying && currentPlaying.id === item.id) {
+        updatePlayerFavBtn();
+      }
+    }
+
+    function addHistory(item) {
+      let hist = getHistory().filter(x => x.id !== item.id);
+      hist.unshift({
+        id: item.id,
+        title: item.title,
+        category: item.category || "Custom HLS",
+        ep: item.ep || "HLS",
+        url: item.url,
+        time: new Date().toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+      });
+      setHistory(hist.slice(0, 30));
+    }
+
+    function createCardHTML(item) {
+      const fav = isFav(item.id);
+      return `
+        <div class="group rounded-2xl bg-navy-900 border border-slate-800/90 overflow-hidden card-hover flex flex-col cursor-pointer" onclick="playById('${item.id}')">
+          <div class="relative aspect-[2/3] bg-gradient-to-br ${item.grad} flex items-center justify-center">
+            <span class="text-3xl font-extrabold text-white/30 tracking-wider select-none">${item.abbr}</span>
+            <span class="absolute top-2.5 left-2.5 text-[10px] font-bold px-2 py-0.5 rounded-md bg-black/60 backdrop-blur text-cyanx border border-cyanx/30">${item.ep}</span>
+            <button onclick="event.stopPropagation(); toggleFavById('${item.id}')" title="Favorit" class="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-black/55 backdrop-blur flex items-center justify-center text-sm ${fav ? 'text-amber-300' : 'text-slate-200 hover:text-amber-300'} transition">
+              ${fav ? '★' : '☆'}
+            </button>
+            <div class="absolute inset-0 bg-black/0 group-hover:bg-black/30 flex items-center justify-center transition">
+              <div class="w-11 h-11 rounded-full bg-cyanx/90 text-navy-950 flex items-center justify-center opacity-0 group-hover:opacity-100 scale-90 group-hover:scale-100 transition shadow-lg">
+                <svg class="w-5 h-5 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              </div>
+            </div>
+          </div>
+          <div class="p-3 flex-1 flex flex-col justify-between gap-1">
+            <h4 class="text-sm font-semibold text-slate-100 line-clamp-2 leading-snug">${item.title}</h4>
+            <div class="flex items-center justify-between text-[11px] text-slate-400">
+              <span>${item.category}</span>
+              <span class="text-amber-300 font-medium">★ ${item.rating}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCategories() {
+      const container = document.getElementById("category-pills");
+      container.innerHTML = CATEGORIES.map(cat => {
+        const active = cat === activeCategory;
+        return `<button onclick="selectCategory('${cat}')" class="px-4 py-1.5 rounded-full text-sm font-semibold border transition shrink-0 ${
+          active
+            ? 'bg-cyanx/15 text-cyanx border-cyanx'
+            : 'bg-navy-900 text-slate-300 border-slate-700 hover:border-slate-500'
+        }">${cat}</button>`;
+      }).join("");
+      document.getElementById("header-subtitle").textContent = `${activeCategory.toUpperCase()} STREAM`;
+    }
+
+    function renderBeranda() {
+      const items = CATALOG.filter(i => i.category === activeCategory);
+      document.getElementById("category-count").textContent = `${items.length} Judul • ${activeCategory}`;
+      document.getElementById("grid-heading").textContent = `Katalog ${activeCategory}`;
+
+      // Strict Spotlight Filter per category
+      const spot = items[0];
+      if (spot) {
+        const poster = document.getElementById("spotlight-poster");
+        poster.className = `w-40 md:w-48 aspect-[2/3] rounded-2xl shrink-0 border border-white/10 shadow-2xl flex items-center justify-center relative overflow-hidden bg-gradient-to-br ${spot.grad}`;
+        poster.innerHTML = `<span class="text-5xl font-black text-white/30 select-none">${spot.abbr}</span>
+                            <span class="absolute top-3 left-3 text-xs font-bold px-2.5 py-1 rounded-lg bg-black/50 text-cyanx border border-cyanx/30">${spot.ep}</span>`;
+        document.getElementById("spotlight-badge").textContent = `★ SPOTLIGHT #1 • ${activeCategory.toUpperCase()}`;
+        document.getElementById("spotlight-title").textContent = spot.title;
+        document.getElementById("spotlight-desc").textContent = spot.desc;
+        document.getElementById("spotlight-ep").textContent = spot.ep;
+        document.getElementById("spotlight-rating").textContent = `★ ${spot.rating}`;
+        document.getElementById("spotlight-year").textContent = spot.year;
+        document.getElementById("spotlight-play-btn").onclick = () => openPlayer(spot);
+        const favBtn = document.getElementById("spotlight-fav-btn");
+        favBtn.textContent = isFav(spot.id) ? "★ Tersimpan" : "☆ Favorit";
+        favBtn.onclick = () => toggleFav(spot);
+      }
+
+      document.getElementById("catalog-grid").innerHTML = items.map(createCardHTML).join("");
+    }
+
+    function renderSearch() {
+      const q = document.getElementById("search-input").value.trim().toLowerCase();
+      const filtered = q
+        ? CATALOG.filter(i => i.title.toLowerCase().includes(q) || i.category.toLowerCase().includes(q))
+        : CATALOG;
+      const box = document.getElementById("search-results");
+      box.innerHTML = filtered.length
+        ? filtered.map(createCardHTML).join("")
+        : `<div class="col-span-full text-center py-12 text-slate-400">Tidak ada hasil untuk "${q}".</div>`;
+    }
+
+    function renderFavorit() {
+      const favIds = getFavs();
+      const items = CATALOG.filter(i => favIds.includes(i.id));
+      const box = document.getElementById("favorit-grid");
+      box.innerHTML = items.length
+        ? items.map(createCardHTML).join("")
+        : `<div class="col-span-full text-center py-12 text-slate-400 bg-navy-900/60 border border-slate-800 rounded-2xl">Belum ada favorit tersimpan. Tekan ikon ☆ pada kartu mana saja.</div>`;
+    }
+
+    function renderRiwayat() {
+      const hist = getHistory();
+      const box = document.getElementById("riwayat-list");
+      box.innerHTML = hist.length
+        ? hist.map(h => `
+          <div class="flex items-center justify-between gap-4 p-4 rounded-2xl bg-navy-900 border border-slate-800 hover:border-cyanx/40 transition cursor-pointer" onclick='openPlayer(${JSON.stringify(h).replace(/'/g, "&#39;")})'>
+            <div class="min-w-0">
+              <h4 class="font-semibold text-white truncate">${h.title}</h4>
+              <p class="text-xs text-slate-400 mt-0.5">${h.category} • ${h.ep} • ${h.time}</p>
+            </div>
+            <span class="px-3 py-1.5 rounded-lg bg-cyanx/15 text-cyanx text-xs font-semibold shrink-0">Putar Lagi</span>
+          </div>
+        `).join("")
+        : `<div class="text-center py-12 text-slate-400 bg-navy-900/60 border border-slate-800 rounded-2xl">Belum ada riwayat tontonan.</div>`;
+    }
+
+    function renderTabs() {
+      ["beranda", "cari", "favorit", "riwayat"].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle("hidden", t !== activeTab);
+      });
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        const active = btn.dataset.tab === activeTab;
+        btn.className = `nav-btn px-4 py-1.5 rounded-lg text-sm font-medium transition ${
+          active ? "bg-cyanx/20 text-cyanx" : "text-slate-300 hover:text-white"
+        }`;
+      });
+      document.querySelectorAll(".nav-btn-mobile").forEach(btn => {
+        const active = btn.dataset.tab === activeTab;
+        btn.className = `nav-btn-mobile flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-xs font-medium transition ${
+          active ? "text-cyanx bg-cyanx/10" : "text-slate-400"
+        }`;
+      });
+    }
+
+    function renderAll() {
+      renderTabs();
+      renderCategories();
+      renderBeranda();
+      renderSearch();
+      renderFavorit();
+      renderRiwayat();
+    }
+
+    window.selectCategory = function(cat) {
+      activeCategory = cat;
+      renderCategories();
+      renderBeranda();
+    };
+
+    window.playById = function(id) {
+      const item = CATALOG.find(x => x.id === id);
+      if (item) openPlayer(item);
+    };
+
+    window.toggleFavById = function(id) {
+      const item = CATALOG.find(x => x.id === id);
+      if (item) toggleFav(item);
+    };
+
+    function updatePlayerFavBtn() {
+      const btn = document.getElementById("player-fav-btn");
+      if (!currentPlaying || currentPlaying.id.startsWith("custom_")) {
+        btn.classList.add("hidden");
+        return;
+      }
+      btn.classList.remove("hidden");
+      btn.textContent = isFav(currentPlaying.id) ? "★ Tersimpan di Favorit" : "☆ Simpan ke Favorit";
+      btn.onclick = () => toggleFav(currentPlaying);
+    }
+
+    window.openPlayer = function(item) {
+      currentPlaying = item;
+      addHistory(item);
+      renderRiwayat();
+
+      document.getElementById("player-title").textContent = item.title;
+      document.getElementById("player-meta").textContent = `${item.category || "Custom HLS"} • ${item.ep || "Stream"}`;
+      document.getElementById("player-status").textContent = `Memuat: ${item.url}`;
+      document.getElementById("player-modal").classList.remove("hidden");
+      updatePlayerFavBtn();
+
+      const video = document.getElementById("video-el");
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
+
+      if (item.url.includes(".m3u8") && Hls.isSupported()) {
+        hlsInstance = new Hls();
+        hlsInstance.loadSource(item.url);
+        hlsInstance.attachMedia(video);
+        hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
+          document.getElementById("player-status").textContent = "HLS siap diputar (gunakan keyboard untuk kontrol cepat).";
+          video.play().catch(() => {});
+        });
+        hlsInstance.on(Hls.Events.ERROR, (_, data) => {
+          if (data.fatal) {
+            document.getElementById("player-status").textContent = "Gagal memuat stream HLS (cek URL atau CORS).";
+          }
+        });
+      } else {
+        video.src = item.url;
+        video.play().catch(() => {});
+        document.getElementById("player-status").textContent = "Memutar stream langsung.";
+      }
+    };
+
+    function closePlayer() {
+      const video = document.getElementById("video-el");
+      video.pause();
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
+      video.removeAttribute("src");
+      video.load();
+      document.getElementById("player-modal").classList.add("hidden");
+      currentPlaying = null;
+    }
+
+    // Event bindings
+    document.querySelectorAll("[data-tab]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeTab = btn.dataset.tab;
+        renderTabs();
+      });
+    });
+
+    document.getElementById("search-input").addEventListener("input", renderSearch);
+    document.getElementById("btn-refresh").addEventListener("click", renderAll);
+    document.getElementById("btn-close-player").addEventListener("click", closePlayer);
+
+    document.getElementById("btn-clear-fav").addEventListener("click", () => {
+      setFavs([]);
+      renderAll();
+    });
+    document.getElementById("btn-clear-history").addEventListener("click", () => {
+      setHistory([]);
+      renderRiwayat();
+    });
+
+    // HLS Custom Modal
+    document.getElementById("btn-open-hls").addEventListener("click", () => {
+      document.getElementById("hls-modal").classList.remove("hidden");
+    });
+    document.getElementById("btn-close-hls").addEventListener("click", () => {
+      document.getElementById("hls-modal").classList.add("hidden");
+    });
+    document.getElementById("btn-demo-stream").addEventListener("click", () => {
+      document.getElementById("custom-title").value = "Big Buck Bunny (Demo HLS)";
+      document.getElementById("custom-url").value = DEMO_HLS;
+    });
+    document.getElementById("btn-play-custom").addEventListener("click", () => {
+      const url = document.getElementById("custom-url").value.trim();
+      const title = document.getElementById("custom-title").value.trim() || "Custom HLS Stream";
+      if (!url) return alert("Masukkan URL .m3u8 atau .mp4 terlebih dahulu.");
+      document.getElementById("hls-modal").classList.add("hidden");
+      openPlayer({ id: "custom_" + Date.now(), title, category: "Custom HLS", ep: "LIVE/VOD", url });
+    });
+
+    // Keyboard shortcuts for PC player
+    document.addEventListener("keydown", (e) => {
+      const modalOpen = !document.getElementById("player-modal").classList.contains("hidden");
+      if (!modalOpen) return;
+      if (["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+
+      const video = document.getElementById("video-el");
+      switch (e.key) {
+        case "Escape":
+          closePlayer();
+          break;
+        case " ":
+          e.preventDefault();
+          video.paused ? video.play() : video.pause();
+          break;
+        case "ArrowRight":
+          video.currentTime = Math.min(video.duration || 1e9, video.currentTime + 10);
+          break;
+        case "ArrowLeft":
+          video.currentTime = Math.max(0, video.currentTime - 10);
+          break;
+        case "ArrowUp":
+          e.preventDefault();
+          video.volume = Math.min(1, +(video.volume + 0.1).toFixed(2));
+          break;
+        case "ArrowDown":
+          e.preventDefault();
+          video.volume = Math.max(0, +(video.volume - 0.1).toFixed(2));
+          break;
+        case "f":
+        case "F":
+          if (document.fullscreenElement) document.exitFullscreen();
+          else video.requestFullscreen?.();
+          break;
+      }
+    });
+
+    // Register Service Worker if served via HTTP/HTTPS
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
