@@ -1,12 +1,12 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="id" class="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LayarKu — Web Stream</title>
   <meta name="theme-color" content="#0F172A" />
-  <link rel="manifest" href="/manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
   <script>
@@ -248,7 +248,7 @@
     const DEMO_HLS = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8";
 
     const CATALOG = [
-      { id: "d1", category: "Donghua", title: "Battle Through the Heavens", abbr: "BT", ep: "EP 219", year: "2026", rating: "9.4", grad: "from-sky-500 to-indigo-700", desc: "Perjalanan Xiao Yan menaklukkan dunia Dou Qi demi mengembalikan kejayaan keluarganya.", url: DEMO_HLS },
+      { id: "d1", category: "Donghua", title: "Battle Through the Heavens", poster: "", abbr: "BT", ep: "EP 219", year: "2026", rating: "9.4", grad: "from-sky-500 to-indigo-700", desc: "Perjalanan Xiao Yan menaklukkan dunia Dou Qi demi mengembalikan kejayaan keluarganya.", url: DEMO_HLS },
       { id: "d2", category: "Donghua", title: "Swallowed Star", abbr: "SS", ep: "EP 145", year: "2026", rating: "9.2", grad: "from-cyan-500 to-blue-800", desc: "Luo Feng bangkit di era pasca-bencana untuk melindungi umat manusia hingga ke luar angkasa.", url: DEMO_HLS },
       { id: "d3", category: "Donghua", title: "Renegade Immortal", abbr: "RI", ep: "EP 68", year: "2026", rating: "9.3", grad: "from-blue-600 to-slate-900", desc: "Wang Lin menempuh jalan kultivasi penuh ujian untuk melawan takdir langit.", url: DEMO_HLS },
       { id: "d4", category: "Donghua", title: "Perfect World", abbr: "PW", ep: "EP 192", year: "2026", rating: "9.1", grad: "from-amber-500 to-orange-800", desc: "Shi Hao lahir dengan bakat luar biasa di dunia yang keras dan penuh pertarungan.", url: DEMO_HLS },
@@ -314,7 +314,7 @@
       return `
         <div class="group rounded-2xl bg-navy-900 border border-slate-800/90 overflow-hidden card-hover flex flex-col cursor-pointer" onclick="playById('${item.id}')">
           <div class="relative aspect-[2/3] bg-gradient-to-br ${item.grad} flex items-center justify-center">
-            <span class="text-3xl font-extrabold text-white/30 tracking-wider select-none">${item.abbr}</span>
+            ${item.poster ? `<img src="${item.poster}" alt="${item.title}" class="absolute inset-0 w-full h-full object-cover" onerror="this.remove()" />` : `<span class="text-3xl font-extrabold text-white/30 tracking-wider select-none">${item.abbr}</span>`}
             <span class="absolute top-2.5 left-2.5 text-[10px] font-bold px-2 py-0.5 rounded-md bg-black/60 backdrop-blur text-cyanx border border-cyanx/30">${item.ep}</span>
             <button onclick="event.stopPropagation(); toggleFavById('${item.id}')" title="Favorit" class="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-black/55 backdrop-blur flex items-center justify-center text-sm ${fav ? 'text-amber-300' : 'text-slate-200 hover:text-amber-300'} transition">
               ${fav ? '★' : '☆'}
@@ -359,7 +359,7 @@
       if (spot) {
         const poster = document.getElementById("spotlight-poster");
         poster.className = `w-40 md:w-48 aspect-[2/3] rounded-2xl shrink-0 border border-white/10 shadow-2xl flex items-center justify-center relative overflow-hidden bg-gradient-to-br ${spot.grad}`;
-        poster.innerHTML = `<span class="text-5xl font-black text-white/30 select-none">${spot.abbr}</span>
+        poster.innerHTML = `${spot.poster ? `<img src="${spot.poster}" alt="${spot.title}" class="absolute inset-0 w-full h-full object-cover" onerror="this.remove()" />` : `<span class="text-5xl font-black text-white/30 select-none">${spot.abbr}</span>`}
                             <span class="absolute top-3 left-3 text-xs font-bold px-2.5 py-1 rounded-lg bg-black/50 text-cyanx border border-cyanx/30">${spot.ep}</span>`;
         document.getElementById("spotlight-badge").textContent = `★ SPOTLIGHT #1 • ${activeCategory.toUpperCase()}`;
         document.getElementById("spotlight-title").textContent = spot.title;
@@ -595,10 +595,11 @@
 
     // Register Service Worker if served via HTTP/HTTPS
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
 
     renderAll();
   </script>
 </body>
 </html>
+
